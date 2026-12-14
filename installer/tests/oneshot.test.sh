@@ -102,7 +102,7 @@ rc=$?
     || bad "fails without hanging" "rc=$rc$([ "$rc" = 124 ] && echo ' — TIMED OUT')"
 grep -q 'sudo was not granted' /tmp/os.o1b.log && ok "says sudo was not granted" \
     || bad "says sudo was not granted" "$(tail -2 /tmp/os.o1b.log | tr -d '\r' | tr '\n' ' ')"
-grep -q '\[1/4\]' /tmp/os.o1b.log && bad "stops before step 1" "step 1 ran" || ok "stops before step 1"
+grep -q '\[1/5\]' /tmp/os.o1b.log && bad "stops before step 1" "step 1 ran" || ok "stops before step 1"
 grep -Fq "$LOAD_BASH" "$UHOME/.bashrc" && bad "~/.bashrc untouched" "the load line is there" || ok "~/.bashrc untouched"
 
 # --- O2: the real thing — y, then the sudo password, once -------------------
@@ -117,7 +117,7 @@ t1=$(date +%s)
 n=$(grep -c 'password for' /tmp/os.o2.log)
 [ "$n" -eq 1 ] && ok "sudo asks for the password once" || bad "sudo asks for the password once" "asked $n times"
 p=$(grep -n 'password for' /tmp/os.o2.log | head -1 | cut -d: -f1)
-s=$(grep -n '\[1/4\]' /tmp/os.o2.log | head -1 | cut -d: -f1)
+s=$(grep -n '\[1/5\]' /tmp/os.o2.log | head -1 | cut -d: -f1)
 [ -n "$p" ] && [ -n "$s" ] && [ "$p" -lt "$s" ] \
     && ok "...and asks before step 1, not minutes in" \
     || bad "...and asks before step 1" "password at line ${p:-none}, step 1 at line ${s:-none}"

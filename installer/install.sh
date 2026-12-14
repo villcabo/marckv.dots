@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# One installer for the whole working setup: bash, the docker aliases, tmux and
-# Neovim with the nvim-lite config — what used to take eight commands and two
-# `source` lines typed by hand in between.
+# One installer for the whole working setup: bash, the docker aliases, tmux, the
+# everyday CLI tools and Neovim with the nvim-lite config — what used to take
+# eight commands and two `source` lines typed by hand in between.
 #
 # It does not re-implement any of them. Each step is the numbered installer
 # that already owns that piece, called with -y after ONE preview of the whole
@@ -22,7 +22,7 @@ set -e
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
 INSTALLER_NAME="install.sh"
-INSTALLER_ABOUT="The whole setup in one go: bash, docker aliases, tmux, and an editor config."
+INSTALLER_ABOUT="The whole setup in one go: bash, docker aliases, tmux, CLI tools, and an editor config."
 
 use_copy=false
 editor=nvim
@@ -66,18 +66,19 @@ installer_usage() {
     echo
     echo -e "  ${YELLOW}-c, --copy${NC}   Copy the nvim-lite config instead of symlinking it — for a"
     echo -e "               server that should not depend on the repo staying where it is."
-    echo -e "  ${YELLOW}--editor${NC}     Which editor config is step 4:"
+    echo -e "  ${YELLOW}--editor${NC}     Which editor config is step 5:"
     echo -e "                 ${BOLD}nvim${NC}  Neovim + nvim-lite — plugins, parsers, downloads. The default."
     echo -e "                 ${BOLD}vim${NC}   vim-lite — plain Vim, no plugins, nothing downloaded. For a"
     echo -e "                       host with no internet, or an EDR."
-    echo -e "                 ${BOLD}none${NC}  no editor: bash, docker and tmux only."
+    echo -e "                 ${BOLD}none${NC}  no editor: bash, docker, tmux and the CLI tools only."
     echo -e "  ${YELLOW}-y, --yes${NC}    Skip the one confirmation. The plan is still printed."
     echo
     echo -e "${BLUE}Runs:${NC}"
     echo -e "  1. 01-install-bash.sh             bash config, loaded from ~/.bashrc"
     echo -e "  2. 02-install-docker-aliases.sh   docker and compose commands"
     echo -e "  3. 03-install-tmux.sh             tmux config + TPM and its plugins"
-    echo -e "  4. 04-install-nvim-lite.sh --full system deps, Neovim, the config, plugins"
+    echo -e "  4. 07-install-cli-tools.sh        eza, sd, bat, rg, fd (pinned releases, no root needed)"
+    echo -e "  5. 04-install-nvim-lite.sh --full system deps, Neovim, the config, plugins"
     echo
     echo -e "Every step skips what is already in place, so running it again is how you"
     echo -e "finish an install that stopped half way."
@@ -92,7 +93,8 @@ _steps() {
     printf '%s\t%s\t%s\n' \
         "bash"   "01-install-bash.sh"           "loads bash/.bashrc from ~/.bashrc" \
         "docker" "02-install-docker-aliases.sh" "loads docker-aliases/init.sh from ~/.bash_aliases" \
-        "tmux"   "03-install-tmux.sh"           "links ~/.tmux.conf, installs TPM and its plugins"
+        "tmux"   "03-install-tmux.sh"           "links ~/.tmux.conf, installs TPM and its plugins" \
+        "tools"  "07-install-cli-tools.sh"      "eza, sd, bat, rg, fd that are not already on PATH"
     case "$editor" in
         nvim) printf '%s\t%s\t%s\n' "nvim" "04-install-nvim-lite.sh $nvim_args" "system deps, Neovim, the nvim-lite config, plugins" ;;
         vim)  printf '%s\t%s\t%s\n' "vim" "06-install-vim.sh $vim_args" "vim-lite as ~/.vim: plain Vim, nothing downloaded" ;;
@@ -101,7 +103,7 @@ _steps() {
 
 # Ask for sudo now, while the person who just said yes is still watching.
 #
-# The first step that needs it is the fourth — apt, then Neovim into /opt — a
+# The first step that needs it is the last — apt, then Neovim into /opt — a
 # minute or more in. Left to that point the password prompt lands in the middle
 # of the output, after the screen has scrolled past the plan, on a run the
 # person may have walked away from.
@@ -114,7 +116,7 @@ _steps() {
 # Neovim under ~/.local instead, and that is not what they asked for. They are
 # told how to ask for the user install. With no terminal there is nobody to
 # type a password at all, so the run goes on as a user rather than failing at
-# step 4.
+# the editor step.
 _prime_sudo() {
     [[ "$PRIV_MODE" == "sudo" ]] || return 0
     if [[ -t 0 ]]; then
@@ -207,9 +209,10 @@ do_uninstall() {
     done < <(_steps)
 
     preview_open "Uninstall the marckv.dots setup"
-    preview_line "order" "nvim, tmux, docker, bash — the reverse of install"
+    preview_line "order" "nvim, cli tools, tmux, docker, bash — the reverse of install"
     preview_line "removes" "the source lines in ~/.bashrc and ~/.bash_aliases"
     preview_line "removes" "~/.tmux.conf and ~/.config/nvim, if they are ours"
+    preview_line "removes" "eza, sd, bat, rg, fd, only those 05 installed"
     preview_line "deletes" "TPM and its plugins (~/.tmux/plugins)"
     preview_line "deletes" "Neovim's data: plugins, state, cache (~/.local/share/nvim …)"
     preview_line "keeps" "the repo, the Neovim binary, the system packages"
