@@ -341,6 +341,34 @@ else
     bad "all file types are highlighted" "no highlighting at all:$UNPARSED"
 fi
 
+# The nginx image renders `*.conf.template` with envsubst, and those opened
+# with no filetype at all. A template takes the filetype of its name without
+# the suffix; an nginx config outside an nginx/ directory is told by its shape.
+# The last three must NOT become nginx: the shape check is a guess, and a guess
+# that claims every `.conf` is worse than none.
+printf '\nS7b templates and nginx configs outside nginx/\n'
+FT=/tmp/ft-cases
+rm -rf "$FT" && mkdir -p "$FT/nginx/templates/conf.d" "$FT/lab" "$FT/etc"
+printf 'server_tokens off;\ninclude upstreams/*/*.conf;\n' > "$FT/nginx/templates/conf.d/00-gateway.conf.template"
+printf 'geo $client_allowed {\n    default 0;\n    10.0.0.1/32 1;\n}\n' > "$FT/lab/allowed-clients.conf.template"
+printf 'server {\n    listen 80;\n    location / {\n        proxy_pass http://app;\n    }\n}\n' > "$FT/lab/site.conf"
+printf 'services:\n  app:\n    image: nginx:1.27\n' > "$FT/compose.yml.template"
+printf 'net.ipv4.ip_forward = 1\nvm.swappiness = 10\n' > "$FT/etc/tuning.conf"
+printf '[Journal]\nStorage=persistent\n' > "$FT/etc/journald.conf"
+printf 'key {\n  a = 1\n}\n' > "$FT/etc/block.conf"
+for case in nginx:nginx/templates/conf.d/00-gateway.conf.template nginx:lab/allowed-clients.conf.template \
+            nginx:lab/site.conf yaml:compose.yml.template \
+            '!nginx:etc/tuning.conf' '!nginx:etc/journald.conf' '!nginx:etc/block.conf'; do
+    want=${case%%:*}; file=${case#*:}
+    got=$(timeout 60 nvim --headless "$FT/$file" -c 'lua io.write(vim.bo.filetype == "" and "-" or vim.bo.filetype)' -c 'qa!' 2>/dev/null)
+    if [ "$want" = '!nginx' ]; then
+        [ "$got" != nginx ] && ok "$file is not taken for nginx ($got)" || bad "$file is not taken for nginx" "got nginx"
+    else
+        [ "$got" = "$want" ] && ok "$file is $want" || bad "$file is $want" "got '${got:--}'"
+    fi
+done
+rm -rf "$FT"
+
 # --- S8: a real terminal, not headless ---------------------------------------
 #
 # The scenario this suite was missing, and the one that mattered.
