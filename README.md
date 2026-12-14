@@ -170,7 +170,11 @@ last step.
 ```bash
 cd ~/.marckv.dots && git switch main && git pull
 git bundle create ~/marckv.bundle main             # the whole repo, one file (~0.5 MB)
-tar -czf ~/tmux-plugins.tgz -C ~ .tmux/plugins/{tpm,tmux-sensible,tmux-yank,tmux-resurrect,tmux-continuum,tmux-which-key,tmux-kanagawa}
+
+# The tmux plugins the repo's tmux.conf declares, fresh from GitHub
+d=$(mktemp -d) && awk -F"'" '/^set -g @plugin/ { print $2 }' tmux/.tmux.conf |
+  while read -r p; do git clone -q --depth 1 "https://github.com/$p" "$d/.tmux/plugins/${p#*/}"; done &&
+  tar -czf ~/tmux-plugins.tgz -C "$d" .tmux && rm -rf "$d"
 
 # The CLI tools' archives, at the versions 07 pins (aarch64 for an ARM host)
 mkdir -p ~/cli-tools && awk '$2 == "x86_64" && NF == 6 { print $3, $4, $5 }' installer/07-install-cli-tools.sh |
@@ -179,7 +183,9 @@ mkdir -p ~/cli-tools && awk '$2 == "x86_64" && NF == 6 { print $3, $4, $5 }' ins
 scp -r ~/marckv.bundle ~/tmux-plugins.tgz ~/cli-tools <host>:
 ```
 
-The tmux plugins go along because `03-install-tmux.sh` clones TPM from GitHub,
+They are cloned from the list in `tmux/.tmux.conf` rather than copied from the
+laptop's own `~/.tmux`, which follows the laptop's config and may not even have
+TPM. The tmux plugins go along because `03-install-tmux.sh` clones TPM from GitHub,
 and with no network that clone fails and stops `install.sh` at step 3. With
 `~/.tmux/plugins/tpm` already there it skips the clone, and tmux loads the
 plugins from that directory without a network.
