@@ -17,7 +17,7 @@ helpers — belongs in a separate, private repo, not here.
 
 ### Installation (run from `installer/`)
 
-`./install.sh` runs the whole setup — 01, 02, 03 and the editor (`--editor
+`./install.sh` runs the whole setup — 01, 02, 03, 07 and the editor (`--editor
 nvim`, the default, is `04 --full`; `vim` is `06`; `none` skips it) — after one
 preview and one confirmation, passing `-y` to each. It re-implements nothing:
 a change to what a piece installs belongs in that piece's own installer. Its
@@ -30,6 +30,7 @@ Core installers — numbered prefixes define execution order. Each supports `ins
 ./01-install-bash.sh                    # Bash modules (robbyrussell theme, aliases, functions)
 ./02-install-docker-aliases.sh          # Docker & Compose shortcuts (bash + zsh)
 ./03-install-tmux.sh                    # Tmux config (symlink) + TPM
+./07-install-cli-tools.sh               # eza, sd, bat, rg, fd: pinned release + SHA-256, ~/.local/bin without root
 ./04-install-nvim-lite.sh [--copy]      # Server-focused Neovim config (symlink, or copy)
 ./06-install-vim.sh [--copy]            # vim-lite as ~/.vim — install.sh --editor vim uses it instead of 04
 ```
@@ -49,6 +50,18 @@ sync step compiles treesitter parsers. Add `-y` to skip every confirmation.
 
 It delegates rather than duplicating — `install-nvim.sh` for the binary (it
 needs root; this one does not) and `clean-nvim-data.sh` for the data dirs.
+
+`07-install-cli-tools.sh` pins a version and a SHA-256 per tool and architecture
+in a table at the top of the script (never the GitHub API), and checks the hash
+and runs `--version` before installing. A tool already on the PATH, apt's
+`fdfind`/`batcat` included, is left alone. Its manifest
+(`~/.local/share/marckv.dots/cli-tools.tsv`) is what `uninstall` reads: it
+removes only those files, and keeps one whose hash changed since install. To
+bump a version, change the row and recompute the hash from the downloaded asset.
+An archive already in `~/.cache/marckv.dots/cli-tools` (or `--from=<dir>`) is
+used instead of downloading it, with the same hash check: that is how a host
+with no internet gets the tools, and why `install.sh` works offline once the
+archives are there.
 
 Helpers (not part of the numbered lifecycle):
 
@@ -93,7 +106,10 @@ before step 1, nothing in the user's home owned by root, `nvim` on the PATH of
 the user's next login shell. The image needs `sudo` for it.
 
 `lifecycle.test.sh` runs alongside it and tests the *shape* rather than the
-outcome: that every installer answers `--help`, exits 1 on an unknown flag,
+outcome (S7-S10 are the exception: they cover `07-install-cli-tools.sh` as root, with
+a wrong hash, as a user with no sudo, and with no internet — curl shadowed by one
+that fails and logs every call; S7 removes the image's apt ripgrep and
+fd-find to test a real install, and puts them back): that every installer answers `--help`, exits 1 on an unknown flag,
 never hangs on a closed stdin, survives install → status → uninstall, and that
 a delete refuses to happen unattended. It is what keeps `lib/common.sh` a
 contract instead of a comment.
@@ -178,9 +194,10 @@ Colors must load first as other modules depend on them. The theme depends on fun
 - A script with flags of its own extends the shared parser instead of replacing
   it: override `installer_flag` (return 0 when the argument is consumed) and,
   if the help needs more than the three verbs, `installer_usage`
-- Numbered prefixes (`01-` … `06-`) on core installers define execution order.
-  `05` is unused: a number is never reused or shifted, because servers and
-  `marckv install` call these scripts by name
+- Numbered prefixes (`01-` … `07-`) on core installers define the numbering, not
+  the run order (`install.sh` runs 07 before 04). `05` is unused: a number is
+  never reused or shifted, because servers and `marckv install` call these
+  scripts by name
 - Every core installer supports the `install` / `status` / `uninstall` lifecycle — keep parity when adding new ones
 - **Every installer previews before it acts, and takes `-y`.** The preview goes
   to *stdout*, unlike docker-aliases which puts it on stderr: an installer's

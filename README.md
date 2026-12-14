@@ -88,16 +88,16 @@ alone — verified, 16 of 16 parsers.
 **The whole setup, in one command:**
 
 ```bash
-./install.sh                            # bash, docker aliases, tmux, Neovim + nvim-lite
+./install.sh                            # bash, docker aliases, tmux, CLI tools, Neovim + nvim-lite
 ./install.sh -c                         # same, copying the nvim-lite config (no repo dependency)
 ./install.sh --editor vim               # vim-lite instead of Neovim: plain Vim, nothing downloaded
-./install.sh --editor none              # bash, docker aliases and tmux, no editor
+./install.sh --editor none              # bash, docker aliases, tmux and CLI tools, no editor
 exec bash                               # load it into the shell you ran it from
 ```
 
 It shows the plan once, asks once, asks for `sudo` right then rather than
-minutes in, and runs `01`, `02`, `03` and `04-install-nvim-lite.sh --full` in
-that order — no `source` between steps. `./install.sh status` asks each piece
+minutes in, and runs `01`, `02`, `03`, `07` and `04-install-nvim-lite.sh --full`
+in that order — no `source` between steps. `./install.sh status` asks each piece
 how it is; `./install.sh uninstall` undoes all of it in reverse, keeping the
 Neovim binary and the system packages. A run that stopped half way is finished
 by running it again: every step skips what is already in place.
@@ -108,11 +108,23 @@ Or one piece at a time — each script is independent:
 ./01-install-bash.sh                    # Custom bash config (robbyrussell theme, aliases, functions)
 ./02-install-docker-aliases.sh          # Docker & Compose shortcuts (bash + zsh)
 ./03-install-tmux.sh                    # Tmux config (symlink) + TPM plugin manager
+./07-install-cli-tools.sh               # eza, sd, bat, rg, fd — pinned releases into ~/.local/bin, no root needed
 ./04-install-nvim-lite.sh               # Neovim config — server-focused, minimal (symlink)
 ./04-install-nvim-lite.sh --copy        # Same but copies the directory (no repo dependency)
 ./04-install-nvim-lite.sh --full        # Deps, the Neovim binary, the config, plugins — nothing deleted
 ./06-install-vim.sh                     # vim-lite: plain Vim as ~/.vim, no plugins (see vim/README.md)
 ```
+
+`07-install-cli-tools.sh` downloads the official static (musl) builds of eza, sd,
+bat, ripgrep and fd, each at a pinned version with a pinned SHA-256 that is
+checked before anything is installed. It runs as root (into `/usr/local/bin`) or
+as a user with no sudo (into `~/.local/bin`). A tool already on the PATH — from
+apt too, including Debian's `fdfind` and `batcat` — is left alone. What it puts
+down is recorded in `~/.local/share/marckv.dots/cli-tools.tsv`, and `uninstall`
+removes only those files. eza has no aarch64 musl build, so that one tool is the
+glibc build there. An archive found in `~/.cache/marckv.dots/cli-tools` (or in
+`--from=<dir>`) is used instead of downloading it, checked against the same
+SHA-256 — see **Offline** below.
 
 Helper scripts:
 
@@ -159,7 +171,12 @@ last step.
 cd ~/.marckv.dots && git switch main && git pull
 git bundle create ~/marckv.bundle main             # the whole repo, one file (~0.5 MB)
 tar -czf ~/tmux-plugins.tgz -C ~ .tmux/plugins/{tpm,tmux-sensible,tmux-yank,tmux-resurrect,tmux-continuum,tmux-which-key,tmux-kanagawa}
-scp ~/marckv.bundle ~/tmux-plugins.tgz <host>:
+
+# The CLI tools' archives, at the versions 07 pins (aarch64 for an ARM host)
+mkdir -p ~/cli-tools && awk '$2 == "x86_64" && NF == 6 { print $3, $4, $5 }' installer/07-install-cli-tools.sh |
+  while read -r repo tag asset; do curl -fsSL "https://github.com/$repo/releases/download/$tag/$asset" -o ~/cli-tools/"$asset"; done
+
+scp -r ~/marckv.bundle ~/tmux-plugins.tgz ~/cli-tools <host>:
 ```
 
 The tmux plugins go along because `03-install-tmux.sh` clones TPM from GitHub,
@@ -173,9 +190,17 @@ plugins from that directory without a network.
 git clone -b main ~/marckv.bundle ~/.marckv.dots
 git -C ~/.marckv.dots remote set-url origin https://github.com/villcabo/marckv.dots.git
 tar -xzf ~/tmux-plugins.tgz -C ~
+mkdir -p ~/.cache/marckv.dots && cp -r ~/cli-tools ~/.cache/marckv.dots/
 ~/.marckv.dots/installer/install.sh --editor vim -y
 exec bash
 ```
+
+`07` finds the archives in `~/.cache/marckv.dots/cli-tools`, checks each one
+against its pinned SHA-256 and downloads nothing. As root it puts them in
+`/usr/local/bin` for everyone, so the users after it find them on the PATH and
+skip them; a user whose root did not install them needs the archives in their
+own home. With no root at all, `install.sh` still works: they go to
+`~/.local/bin`.
 
 The repo has to land in `~/.marckv.dots` exactly: the line `01` adds to
 `~/.bashrc` names that path, and anywhere else it loads nothing, silently.
